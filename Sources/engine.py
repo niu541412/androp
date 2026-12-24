@@ -1026,7 +1026,10 @@ class Engine:
 if __name__=='__main__':
     sys.modules.setdefault('engine',sys.modules[__name__])
     os.umask(0o077)
-    if sys.argv[1:2]==['--huawei-send']:
+    if sys.argv[1:2]==['--xiaomi-enroll']:
+        from lyra_enroll import app_worker
+        app_worker()
+    elif sys.argv[1:2]==['--huawei-send']:
         from huawei_runtime import send_worker
         send_worker()
     elif sys.argv[1:2]==['--huawei-check']:

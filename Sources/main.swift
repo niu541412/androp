@@ -2229,6 +2229,7 @@ struct DiagnosticsView: View {
 struct TrustedDevicesView: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @State private var showingXiaomiEnrollment = false
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(L("Trusted Devices", "受信任的设备")).font(.headline)
@@ -2241,10 +2242,16 @@ struct TrustedDevicesView: View {
                     if model.trustedDevices.isEmpty && model.knownDevices.isEmpty { Text(L("No devices yet", "暂无设备")).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 80) }
                 }
             }.frame(height: 230)
-            Text(L("Receive a file in Everyone mode first, including from Huawei devices. Huawei trust uses the transfer public key; other devices use a self-reported sender ID. This is not account pairing. If the key or ID changes, receive and add the device again.", "华为等新设备请先在“所有人”模式下接收一次文件。华为设备按传输公钥识别，其他设备按自行提供的发送者标识识别，均不等同于账号配对。公钥或标识变化后需重新接收并添加。"))
+            Text(L("For devices that use transfer history, receive a file in Everyone mode first, then add the device here. If its device identifier or key changes, add it again. For Xiaomi account setup, use Add Xiaomi Device.",
+                   "通过传输记录添加设备时，请先在「所有人」模式下接收一次文件，再在此添加。设备标识或密钥变化后需要重新添加。小米账号配对请使用「添加小米设备」。"))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            HStack { Spacer(); Button(L("Done", "完成")) { dismiss() }.keyboardShortcut(.defaultAction) }
+            HStack {
+                Button(L("Add Xiaomi Device", "添加小米设备")) { showingXiaomiEnrollment = true }
+                Spacer()
+                Button(L("Done", "完成")) { dismiss() }.keyboardShortcut(.defaultAction)
+            }
         }.padding(20).frame(width: 420)
+         .sheet(isPresented: $showingXiaomiEnrollment) { XiaomiEnrollmentView() }
     }
     private func deviceRow(_ device: RememberedDevice, trusted: Bool) -> some View {
         HStack {
