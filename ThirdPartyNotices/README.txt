@@ -39,3 +39,5 @@ Python runtime: 3.14.5; OpenSSL 3.5.6; Zstandard 1.5.7.
 pyobjc-core license source: https://raw.githubusercontent.com/ronaldoussoren/pyobjc/v12.2.2/pyobjc-core/License.txt
 pyobjc-framework-libdispatch license source: https://raw.githubusercontent.com/ronaldoussoren/pyobjc/v12.2.2/pyobjc-framework-libdispatch/License.txt
 PyObjC links to macOS system libffi; no separate libffi library is bundled.
+
+certifi 2026.11.20: MPL-2.0 (unmodified CA bundle). Source: https://github.com/certifi/python-certifi

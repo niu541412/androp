@@ -2228,6 +2228,7 @@ struct DiagnosticsView: View {
 
 struct TrustedDevicesView: View {
     @ObservedObject var model: AppModel
+    @StateObject private var xiaomiEnrollment = XiaomiEnrollment()
     @Environment(\.dismiss) private var dismiss
     @State private var showingXiaomiEnrollment = false
     var body: some View {
@@ -2238,8 +2239,11 @@ struct TrustedDevicesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(model.trustedDevices) { device in deviceRow(device, trusted: true) }
+                    ForEach(xiaomiEnrollment.trusted) { device in xiaomiDeviceRow(device) }
                     ForEach(model.knownDevices.filter { device in !model.trustedDevices.contains { $0.id == device.id } }) { device in deviceRow(device, trusted: false) }
-                    if model.trustedDevices.isEmpty && model.knownDevices.isEmpty { Text(L("No devices yet", "暂无设备")).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 80) }
+                    if model.trustedDevices.isEmpty && model.knownDevices.isEmpty && xiaomiEnrollment.trusted.isEmpty {
+                        Text(L("No devices yet", "暂无设备")).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 80)
+                    }
                 }
             }.frame(height: 230)
             Text(L("For devices that use transfer history, receive a file in Everyone mode first, then add the device here. If its device identifier or key changes, add it again. For Xiaomi account setup, use Add Xiaomi Device.",
@@ -2251,7 +2255,29 @@ struct TrustedDevicesView: View {
                 Button(L("Done", "完成")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
         }.padding(20).frame(width: 420)
-         .sheet(isPresented: $showingXiaomiEnrollment) { XiaomiEnrollmentView() }
+         .onAppear { xiaomiEnrollment.load() }
+         .sheet(isPresented: $showingXiaomiEnrollment) { XiaomiEnrollmentView(enrollment: xiaomiEnrollment) }
+    }
+    private func xiaomiDeviceRow(_ device: XiaomiVerifiedDevice) -> some View {
+        HStack {
+            Image(systemName: "iphone").frame(width: 44).padding(.trailing, 6)
+            VStack(alignment: .leading) {
+                Text(device.name).lineLimit(2)
+                Text(L("Xiaomi · Verified device", "小米 · 已验证设备"))
+                    .font(.caption).foregroundStyle(.secondary)
+                if let expiry = xiaomiEnrollment.expiry {
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        if context.date >= expiry {
+                            Text(L("Certificate expired", "证书已过期")).font(.caption).foregroundStyle(.orange)
+                        }
+                    }
+                } else {
+                    Text(L("Certificate unavailable", "证书不可用")).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Button(L("Remove", "移除")) { xiaomiEnrollment.forget(device) }
+        }
     }
     private func deviceRow(_ device: RememberedDevice, trusted: Bool) -> some View {
         HStack {

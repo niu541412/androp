@@ -39,8 +39,8 @@ def message(*items):
     return bytes(result)
 
 
-def fields(data, *, limit=MAX_FRAME):
-    """Decode bounded control messages. Only scalar and byte fields are used."""
+def fields(data, *, limit=MAX_FRAME, repeated_bytes=None, only=None):
+    """Decode bounded messages with at most one explicitly repeated byte field."""
     if not isinstance(data, bytes) or len(data) > limit:
         raise ProtocolError('message_size')
     pos = 0
@@ -59,20 +59,32 @@ def fields(data, *, limit=MAX_FRAME):
         raise ProtocolError('bad_varint')
 
     result = {}
-    while pos < len(data):
+    repeated = []
+    for _ in range(128):
+        if pos == len(data):
+            break
         tag, wire = divmod(integer(), 8)
-        if not 0 < tag < (1 << 29) or tag in result or len(result) >= 128:
+        if not 0 < tag < (1 << 29) or tag in result or (tag == repeated_bytes and wire != 2):
             raise ProtocolError('bad_tag')
         if wire == 0:
-            result[tag] = integer()
+            value = integer()
+            if only is None or tag in only:
+                result[tag] = value
         elif wire in (1, 2, 5):
             size = integer() if wire == 2 else (8 if wire == 1 else 4)
             if size > len(data) - pos:
                 raise ProtocolError('field_size')
-            result[tag] = data[pos:pos + size]
+            if tag == repeated_bytes:
+                repeated.append(data[pos:pos + size])
+            elif only is None or tag in only:
+                result[tag] = data[pos:pos + size]
             pos += size
         else:
             raise ProtocolError('wire_type')
+    if pos != len(data):
+        raise ProtocolError('bad_tag')
+    if repeated:
+        result[repeated_bytes] = tuple(repeated)
     return result
 
 

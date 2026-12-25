@@ -7,6 +7,7 @@ from email.message import Message
 import json
 from pathlib import Path
 import stat
+import ssl
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -34,6 +35,14 @@ def pem_certificate(subject, key, issuer, signer):
 
 
 class EnrollmentTests(unittest.TestCase):
+    def test_tls_uses_packaged_ca_and_checks_hostnames(self):
+        with patch.dict("os.environ", {"SSL_CERT_FILE": "/unavailable/cert.pem",
+                                       "SSL_CERT_DIR": "/unavailable/certs"}):
+            context = lyra.tls_context()
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertGreater(context.cert_store_stats()["x509_ca"], 0)
+
     def test_authorize_with_approved_grant(self):
         account = {"code": 0, "loginUrl": "https://account.xiaomi.com/qr",
                    "lp": "https://test.account.xiaomi.com/poll", "timeout": 60}

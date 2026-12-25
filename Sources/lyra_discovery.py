@@ -75,7 +75,7 @@ def parse_txt(instance, strings, ttl, sender, link, local_addresses):
     return None
 
 
-def _parse_txt(instance, strings, ttl, sender, link, local_addresses):
+def _parse_txt(instance, strings, ttl, sender, link, local_addresses, *, account_candidates=False):
     """Return the validated event and whether its sharing flag is explicitly off."""
     if not 0 <= ttl <= 0x7fffffff or sender[1] != 5353:
         return None
@@ -131,10 +131,10 @@ def _parse_txt(instance, strings, ttl, sender, link, local_addresses):
             if port is not None or size < 3 or not data[0] & 1:
                 return None
             port = int.from_bytes(data[1:3], 'big')
-    if share is None or port is None or port < 1024:
+    if (share is None and not account_candidates) or port is None or port < 1024:
         return None
     kind = DEVICE_KINDS[body[2]]
-    if ttl == 0 or not share:
+    if ttl == 0 or (not share and not account_candidates):
         if encoded in (canonical, canonical.rstrip(b'=')):
             event = Withdrawal(instance, str(ip), link.interface, kind, int(medium), port,
                                local_address=link.address, network=link.network)
@@ -203,7 +203,7 @@ def _wire_txt_ttls(raw):
                 yield ttl
 
 
-def _advertisements(raw, sender, link, local_addresses):
+def _advertisements(raw, sender, link, local_addresses, *, account_candidates=False):
     # Keep each record's TTL even when multiple ports or media share a DNS name.
     rrsets = list(_txt_rrsets(raw, sender))
     if not rrsets:
@@ -215,7 +215,8 @@ def _advertisements(raw, sender, link, local_addresses):
     events = []
     for rr, ttl in rrsets_with_ttls:
         for record in rr:
-            parsed = _parse_txt(rr.name.labels[0], record.strings, ttl, sender, link, local_addresses)
+            parsed = _parse_txt(rr.name.labels[0], record.strings, ttl, sender, link, local_addresses,
+                                account_candidates=account_candidates)
             if parsed is not None:
                 events.append(parsed)
     # Explicit sharing-off wins. A TTL-zero goodbye alone can accompany a live update.
@@ -231,7 +232,7 @@ def _advertisements(raw, sender, link, local_addresses):
             yield event
 
 
-async def discover(link, local_addresses, seconds, *, preferred_networks=()):
+async def discover(link, local_addresses, seconds, *, preferred_networks=(), account_candidates=False):
     loop = asyncio.get_running_loop()
     from network_routes import bind_interface
 
@@ -263,7 +264,7 @@ async def discover(link, local_addresses, seconds, *, preferred_networks=()):
                 peer = ipaddress.IPv4Address(sender[0])
                 if any(_is_subnet_host(peer, network) for network in preferred_networks):
                     continue
-            for event in _advertisements(raw, sender, link, local_addresses):
+            for event in _advertisements(raw, sender, link, local_addresses, account_candidates=account_candidates):
                 yield event
 
 

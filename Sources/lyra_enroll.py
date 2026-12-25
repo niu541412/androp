@@ -11,12 +11,14 @@ import math
 import os
 from pathlib import Path
 import re
+import ssl
 import sys
 import tempfile
 import time
 from urllib import error, parse, request
 import webbrowser
 
+import certifi
 from cryptography import x509
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes, serialization
@@ -52,10 +54,17 @@ def checked_url(url, host, *, subdomains=False, path=None):
     return value
 
 
+def tls_context():
+    # A frozen engine cannot read Homebrew's CA store from the app sandbox.
+    # Keep both chain verification and hostname verification enabled.
+    return ssl.create_default_context(cafile=certifi.where())
+
+
 def exchange(url, *, body=None, headers=None, timeout=20):
     try:
         req = request.Request(url, data=body, headers={"User-Agent": "anDrop-Lyra-Enroll/1", **(headers or {})})
-        with request.build_opener(NoRedirect()).open(req, timeout=timeout) as reply:
+        https = request.HTTPSHandler(context=tls_context())
+        with request.build_opener(NoRedirect(), https).open(req, timeout=timeout) as reply:
             data = reply.read(1024 * 1024 + 1)
             if len(data) > 1024 * 1024:
                 raise EnrollmentError("response exceeds 1 MiB")
@@ -63,8 +72,14 @@ def exchange(url, *, body=None, headers=None, timeout=20):
     except error.HTTPError as exc:
         exc.close()
         raise EnrollmentError(f"HTTP {exc.code}") from None
-    except (error.URLError, TimeoutError, OSError):
-        raise EnrollmentError("network or TLS error") from None
+    except error.URLError as exc:
+        if isinstance(exc.reason, ssl.SSLError):
+            raise EnrollmentError("tls_error") from None
+        raise EnrollmentError("network_error") from None
+    except ssl.SSLError:
+        raise EnrollmentError("tls_error") from None
+    except (TimeoutError, OSError):
+        raise EnrollmentError("network_error") from None
 
 
 def response(raw):
@@ -235,7 +250,12 @@ def app_worker():
         emit("complete", identity=identity)
     except EnrollmentError as exc:
         match = re.fullmatch(r"Xiaomi returned code ([0-9]+)", str(exc))
-        emit("failed", **({"code": int(match[1])} if match else {}))
+        if match:
+            emit("failed", code=int(match[1]))
+        elif str(exc) in {"tls_error", "network_error"}:
+            emit("failed", reason=str(exc))
+        else:
+            emit("failed")
     except Exception:
         emit("failed")
 

@@ -89,7 +89,7 @@ if '--ui-only' not in sys.argv:
  engine_dist=BUILD_WORK/'engine-dist'
  # PyInstaller's --clean also clears its global cache unless isolated.
  engine_env={**os.environ,'PYINSTALLER_CONFIG_DIR':str(BUILD_WORK/'pyinstaller-cache')} if PR4_MULTI_BETA else None
- run(sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onedir','--name','anDropEngine','--distpath',engine_dist,'--workpath',BUILD_WORK/'engine-work','--specpath',BUILD_WORK,'--exclude-module','mtapy','--exclude-module','pytest','--hidden-import','cryptography.hazmat.primitives.ciphers.aead','--hidden-import','cryptography.hazmat.primitives.asymmetric.rsa','--hidden-import','cryptography.hazmat.primitives.asymmetric.padding',*huawei_data,ROOT/'Sources/engine.py',env=engine_env)
+ run(sys.executable,'-m','PyInstaller','--noconfirm','--clean','--onedir','--name','anDropEngine','--distpath',engine_dist,'--workpath',BUILD_WORK/'engine-work','--specpath',BUILD_WORK,'--exclude-module','mtapy','--exclude-module','pytest','--collect-data','certifi','--hidden-import','cryptography.hazmat.primitives.ciphers.aead','--hidden-import','cryptography.hazmat.primitives.asymmetric.rsa','--hidden-import','cryptography.hazmat.primitives.asymmetric.padding',*huawei_data,ROOT/'Sources/engine.py',env=engine_env)
  run(engine_dist/'anDropEngine/anDropEngine','--huawei-check')
  if (APP/'Contents/Resources/Engine').exists():shutil.rmtree(APP/'Contents/Resources/Engine')
  shutil.copytree(engine_dist/'anDropEngine',APP/'Contents/Resources/Engine',symlinks=True)

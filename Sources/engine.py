@@ -1029,6 +1029,9 @@ if __name__=='__main__':
     if sys.argv[1:2]==['--xiaomi-enroll']:
         from lyra_enroll import app_worker
         app_worker()
+    elif sys.argv[1:2]==['--xiaomi-find']:
+        from lyra_trusted import pairing_worker
+        pairing_worker()
     elif sys.argv[1:2]==['--huawei-send']:
         from huawei_runtime import send_worker
         send_worker()
